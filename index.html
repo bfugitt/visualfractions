@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Visual Fractions</title>
+    <title>Visual Fractions - Reggio Emilia Edition</title>
     
     <!-- React & ReactDOM -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
@@ -184,27 +184,15 @@
             
             if (type === 'pie') {
                 // SVG Pie Chart Logic
-                // We create a path for each segment. 
-                // However, for visual simplicity in comparing, we will draw the filled "slice" 
-                // and the outlines for all pieces.
-                
                 const degreesPerSlice = 360 / d;
                 const filledDegrees = degreesPerSlice * n;
                 
-                // SVG Path for a pie slice (if n < d and n > 0)
-                const getPiePath = (percentage) => {
-                    const x = Math.cos(2 * Math.PI * percentage) * radius + center;
-                    const y = Math.sin(2 * Math.PI * percentage) * radius + center;
-                    return { x, y };
-                }
-
                 // If full circle
                 if (n === d) {
                      return (
                         <svg width={size} height={size} viewBox="0 0 100 100" className={color}>
                             <circle cx="50" cy="50" r={radius} fill="currentColor" opacity="0.8" />
                             <circle cx="50" cy="50" r={radius} fill="none" stroke="currentColor" strokeWidth="2" />
-                            {/* Division lines */}
                             {[...Array(d)].map((_, i) => {
                                 const angle = (i * 360) / d;
                                 return (
@@ -222,23 +210,16 @@
                     );
                 }
 
-                // If 0 (shouldn't happen but safeguard)
                 if (n === 0) return null;
 
-                // Complex path for slices
                 const largeArcFlag = filledDegrees > 180 ? 1 : 0;
                 const endX = 50 + 40 * Math.cos(filledDegrees * Math.PI / 180);
                 const endY = 50 + 40 * Math.sin(filledDegrees * Math.PI / 180);
 
                 return (
                     <svg width={size} height={size} viewBox="0 0 100 100" className={color}>
-                        {/* Background Circle Outline */}
                         <circle cx="50" cy="50" r={radius} fill="none" stroke="#D6D2C4" strokeWidth="2" />
-                        
-                        {/* Filled Slice */}
                         <path d={`M50,50 L90,50 A40,40 0 ${largeArcFlag},1 ${endX},${endY} Z`} fill="currentColor" opacity="0.8" />
-                        
-                        {/* Division Lines for the whole shape to show denominator */}
                         {[...Array(d)].map((_, i) => {
                             const angle = (i * 360) / d;
                             return (
@@ -272,7 +253,6 @@
 
         // 2. Main Game Application
         const App = () => {
-            // -- State --
             const [gameState, setGameState] = useState({
                 score: 0,
                 lives: TEACHER_CONFIG.STARTING_LIVES,
@@ -282,11 +262,10 @@
             });
             
             const [currentRound, setCurrentRound] = useState(null);
-            const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: '' }
+            const [feedback, setFeedback] = useState(null);
             const [selectedCardIds, setSelectedCardIds] = useState([]);
             const [showIntro, setShowIntro] = useState(true);
 
-            // -- Initialization & Local Storage --
             useEffect(() => {
                 const saved = localStorage.getItem('visualFractionsSave');
                 if (saved) {
@@ -307,31 +286,13 @@
                 }
             }, [gameState, showIntro]);
 
-            // -- Game Logic --
-
+            // ==========================================
+            // LOGIC FIX: Generate Round with Validity Checks
+            // ==========================================
             const generateRound = () => {
-                // 1. Pick a target fraction
-                // Simplified: Denominators 2,3,4,6,8,10,12 are good for visuals
                 const validDenoms = [2, 3, 4, 5, 6, 8, 10, 12].filter(d => d <= TEACHER_CONFIG.MAX_DENOMINATOR);
-                const denom = validDenoms[Math.floor(Math.random() * validDenoms.length)];
-                const num = Math.floor(Math.random() * (denom - 1)) + 1;
-                const target = { n: num, d: denom, val: num / denom };
 
-                // PRE-CALCULATION FOR EQUIVALENTS
-                // We want to ensure we can find unlike equivalents (e.g. 1/2 for 2/4, or 6/12 for 1/2)
-                const targetGCD = gcd(target.n, target.d);
-                const baseN = target.n / targetGCD;
-                const baseD = target.d / targetGCD;
-                const allEquivalents = [];
-                // Allow slightly higher denominator for equivalents to ensure variety (up to 20)
-                // e.g. if Target is 3/4, we want 6/8, 9/12, 12/16
-                for (let m = 1; baseD * m <= 20; m++) {
-                    allEquivalents.push({ n: baseN * m, d: baseD * m, val: target.val });
-                }
-                // Filter out the exact target representation to find "unlike" ones
-                const unlikeEquivalents = allEquivalents.filter(e => e.n !== target.n || e.d !== target.d);
-
-                // 2. Decide Mode (progression based)
+                // 1. Decide Mode FIRST (so we can pick a valid target for it)
                 let mode = 'EQUIVALENT';
                 if (gameState.level > 3) mode = Math.random() > 0.5 ? 'GREATER' : 'LESS';
                 if (gameState.level > 6) {
@@ -341,51 +302,123 @@
                     else mode = 'LESS';
                 }
 
-                // 3. Generate Cards
+                // 2. Pick a Target valid for the Mode
+                // Prevent "Greater Than" from having 11/12 as target, etc.
+                let target;
+                let validTargetFound = false;
+                let attempts = 0;
+
+                while (!validTargetFound && attempts < 20) {
+                    const denom = validDenoms[Math.floor(Math.random() * validDenoms.length)];
+                    const num = Math.floor(Math.random() * (denom - 1)) + 1;
+                    const val = num / denom;
+
+                    if (mode === 'GREATER' && val > 0.85) {
+                        // Too big to easily find greater proper fractions
+                        attempts++; 
+                        continue;
+                    }
+                    if (mode === 'LESS' && val < 0.15) {
+                        // Too small to easily find smaller fractions
+                        attempts++;
+                        continue;
+                    }
+                    
+                    target = { n: num, d: denom, val: val };
+                    validTargetFound = true;
+                }
+
+                // Failsafe if random generation failed 20 times
+                if (!validTargetFound) {
+                    target = { n: 1, d: 2, val: 0.5 };
+                }
+
+
+                // 3. Pre-calculate Equivalents (for Equivalent mode)
+                const targetGCD = gcd(target.n, target.d);
+                const baseN = target.n / targetGCD;
+                const baseD = target.d / targetGCD;
+                const allEquivalents = [];
+                for (let m = 1; baseD * m <= 20; m++) {
+                    allEquivalents.push({ n: baseN * m, d: baseD * m, val: target.val });
+                }
+                const unlikeEquivalents = allEquivalents.filter(e => e.n !== target.n || e.d !== target.d);
+
+                // 4. Generate Cards
                 const cards = [];
-                const numCorrectNeeded = Math.floor(Math.random() * 2) + 2; // Always ensure 2 or 3 correct answers exist
+                const numCorrectNeeded = Math.floor(Math.random() * 2) + 2; 
                 
-                // Add Correct Cards
+                // -- Generate CORRECT Cards --
                 for (let i = 0; i < numCorrectNeeded; i++) {
                     let cardFrac;
+                    
                     if (mode === 'EQUIVALENT') {
-                        // PRIORITY: Ensure at least one card is an "unlike" equivalent if possible
-                        // If it's the first card we are generating, and we have unlike options, use one.
+                        // Try to pick unlike equivalent for first card
                         if (i === 0 && unlikeEquivalents.length > 0) {
                              const idx = Math.floor(Math.random() * unlikeEquivalents.length);
                              cardFrac = unlikeEquivalents[idx];
                         } else {
-                            // Otherwise, pick any equivalent (including the target itself is fine for subsequent matches)
                             const idx = Math.floor(Math.random() * allEquivalents.length);
                             cardFrac = allEquivalents[idx];
                         }
                     } else if (mode === 'GREATER') {
-                        // Generate a fraction definitely larger
-                        let attempts = 0;
-                        do {
-                            cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
-                            attempts++;
-                        } while (cardFrac.val <= target.val && attempts < 20);
-                        if (attempts >= 20) cardFrac = { n: target.d-1, d: target.d, val: (target.d-1)/target.d }; // Fallback
+                        // Strict Greater Logic with deterministic fallback
+                        let found = false;
+                        let safeguard = 0;
+                        while (!found && safeguard < 20) {
+                            let candidate = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                            // Use epsilon for strict inequality
+                            if (candidate.val > target.val + 0.001) {
+                                cardFrac = candidate;
+                                found = true;
+                            }
+                            safeguard++;
+                        }
+                        if (!found) {
+                            // Deterministic generation: (n+1)/d or (2n+1)/2d
+                            if (target.n < target.d - 1) {
+                                cardFrac = { n: target.n + 1, d: target.d, val: (target.n + 1)/target.d };
+                            } else {
+                                // e.g. 2/3 -> 4/6. Need > 4/6. Use 5/6.
+                                const newD = target.d * 2;
+                                const newN = (target.n * 2) + 1;
+                                cardFrac = { n: newN, d: newD, val: newN/newD };
+                            }
+                        }
                     } else { // LESS
-                         let attempts = 0;
-                        do {
-                            cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
-                            attempts++;
-                        } while (cardFrac.val >= target.val && attempts < 20);
-                        if (attempts >= 20) cardFrac = { n: 1, d: target.d*2, val: 1/(target.d*2) }; // Fallback
+                         // Strict Less Logic with deterministic fallback
+                         let found = false;
+                         let safeguard = 0;
+                         while (!found && safeguard < 20) {
+                            let candidate = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                            if (candidate.val < target.val - 0.001) {
+                                cardFrac = candidate;
+                                found = true;
+                            }
+                            safeguard++;
+                         }
+                         if (!found) {
+                             // Deterministic: (n-1)/d or 1/(2d)
+                             if (target.n > 1) {
+                                 cardFrac = { n: target.n - 1, d: target.d, val: (target.n - 1)/target.d };
+                             } else {
+                                 // e.g. 1/4 -> 2/8. Need < 2/8. Use 1/8.
+                                 const newD = target.d * 2;
+                                 cardFrac = { n: 1, d: newD, val: 1/newD };
+                             }
+                         }
                     }
                     
                     cards.push({
                         id: generateId(),
                         ...cardFrac,
-                        isVisual: Math.random() > 0.4, // Mix of visual and text
+                        isVisual: Math.random() > 0.4,
                         isCorrect: true,
                         shape: Math.random() > 0.5 ? 'pie' : 'rect'
                     });
                 }
 
-                // Add Distractor Cards
+                // -- Generate DISTRACTOR Cards --
                 const remainingSlots = TEACHER_CONFIG.GRID_SIZE - numCorrectNeeded;
                 for (let i = 0; i < remainingSlots; i++) {
                      let cardFrac;
@@ -394,18 +427,19 @@
                      
                      while (!isValidDistractor && attempts < 50) {
                          cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                         
+                         // Floating point safety
                          const isEq = Math.abs(cardFrac.val - target.val) < 0.001;
-                         const isGt = cardFrac.val > target.val;
-                         const isLt = cardFrac.val < target.val;
+                         const isGt = cardFrac.val > target.val + 0.001;
+                         const isLt = cardFrac.val < target.val - 0.001;
                          
                          if (mode === 'EQUIVALENT' && !isEq) isValidDistractor = true;
-                         else if (mode === 'GREATER' && !isGt) isValidDistractor = true;
-                         else if (mode === 'LESS' && !isLt) isValidDistractor = true;
+                         else if (mode === 'GREATER' && !isGt) isValidDistractor = true; // Distractor is <= target
+                         else if (mode === 'LESS' && !isLt) isValidDistractor = true; // Distractor is >= target
                          
                          attempts++;
                      }
-                     // Fallback if loop fails
-                     if (!isValidDistractor) cardFrac = { n: 1, d: 20, val: 0.05 }; 
+                     if (!isValidDistractor) cardFrac = { n: 1, d: 20, val: 0.05 }; // Safe junk distractor
 
                      cards.push({
                         id: generateId(),
@@ -436,9 +470,8 @@
             };
 
             const handleCardClick = (cardId) => {
-                if (feedback) return; // Wait for feedback to clear
+                if (feedback) return;
                 
-                // Toggle selection
                 if (selectedCardIds.includes(cardId)) {
                     setSelectedCardIds(prev => prev.filter(id => id !== cardId));
                 } else {
@@ -452,16 +485,11 @@
                 const selectedCards = currentRound.cards.filter(c => selectedCardIds.includes(c.id));
                 const correctCards = currentRound.cards.filter(c => c.isCorrect);
                 
-                // Logic: Must select at least one correct card, and NO wrong cards.
-                // Ideally, they should find ALL correct cards for max points, but let's be lenient for 4th grade first.
-                // Let's go with: Every correct card selected adds points. Every wrong card subtracts (or life lost).
-                
                 const selectedWrong = selectedCards.filter(c => !c.isCorrect);
                 const selectedCorrect = selectedCards.filter(c => c.isCorrect);
                 const missedCorrect = correctCards.filter(c => !selectedCardIds.includes(c.id));
 
                 if (selectedWrong.length > 0) {
-                    // Mistake made
                     const newLives = gameState.lives - 1;
                     setGameState(prev => ({ ...prev, lives: newLives }));
                     setFeedback({ type: 'error', message: 'Oops! One of those doesn\'t fit the rule.' });
@@ -472,10 +500,8 @@
                 } else if (selectedCorrect.length === 0) {
                      setFeedback({ type: 'info', message: 'Please select at least one matching card.' });
                 } else {
-                    // All selected were correct
                     let points = selectedCorrect.length * TEACHER_CONFIG.POINTS_CORRECT;
                     
-                    // Bonus for getting ALL of them
                     if (missedCorrect.length === 0) {
                         points += 50; 
                         setFeedback({ type: 'success', message: 'Perfect! You found all of them!' });
@@ -483,11 +509,9 @@
                         setFeedback({ type: 'success', message: 'Good job! Next round.' });
                     }
 
-                    // Badge Logic
                     const newScore = gameState.score + points;
                     let newBadges = [...gameState.badges];
                     
-                    // Simple badge progression
                     const badgeLevels = [
                         { score: 500, name: "Fraction Rookie", icon: "🌱" },
                         { score: 1500, name: "Visual Master", icon: "👁️" },
@@ -512,7 +536,6 @@
 
             const handleNext = () => {
                 if (gameState.lives <= 0) {
-                    // Reset game
                     resetGame();
                 } else {
                     startRound();
@@ -531,8 +554,6 @@
                 startRound();
             };
 
-            // -- Renders --
-
             if (!currentRound) return <div className="min-h-screen bg-reggio-cream flex items-center justify-center">Loading...</div>;
 
             const ModeInstruction = () => {
@@ -541,7 +562,6 @@
                 if (currentRound.mode === 'LESS') return <span>Find cards <strong>LESS</strong> than:</span>;
             };
 
-            // Main Game UI
             return (
                 <div className="min-h-screen font-sans bg-reggio-cream text-reggio-charcoal pb-12">
                     
@@ -617,7 +637,7 @@
                                 if (feedback && feedback.type !== 'info') {
                                     if (isSelected && card.isCorrect) feedbackClass = "ring-4 ring-green-400 bg-green-50";
                                     else if (isSelected && !card.isCorrect) feedbackClass = "ring-4 ring-red-400 bg-red-50";
-                                    else if (!isSelected && card.isCorrect) feedbackClass = "ring-4 ring-yellow-200 opacity-70"; // Missed opportunity
+                                    else if (!isSelected && card.isCorrect) feedbackClass = "ring-4 ring-yellow-200 opacity-70"; 
                                     else feedbackClass = "opacity-40 grayscale"; // Distractor
                                 } else if (isSelected) {
                                     feedbackClass = "ring-4 ring-reggio-clay bg-orange-50 transform -translate-y-1";
@@ -645,7 +665,6 @@
                                             </div>
                                         )}
                                         
-                                        {/* Helper label for debugging or accessibility */}
                                         {TEACHER_CONFIG.DEBUG && (
                                             <span className="absolute bottom-1 right-1 text-xs text-gray-300">
                                                 {card.val.toFixed(2)} {card.isCorrect ? 'T' : 'F'}
