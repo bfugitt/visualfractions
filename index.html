@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Fractions - Reggio Emilia Edition</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                    },
+                    colors: {
+                        reggio: {
+                            cream: '#FDFBF7',
+                            sage: '#8DA399',
+                            leaf: '#4A6741',
+                            clay: '#C67D63',
+                            stone: '#D6D2C4',
+                            charcoal: '#4A4A4A',
+                            softblue: '#8AA2A9'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #4A4A4A;
+        }
+        /* Hand-drawn feel for borders */
+        .organic-border {
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+        }
+        .organic-card {
+            border-radius: 20px;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+        .organic-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 6px 6px 0px rgba(0,0,0,0.08);
+        }
+        .fraction-line {
+            height: 2px;
+            background-color: currentColor;
+            width: 100%;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+
+        // ==========================================
+        // TEACHER CONFIGURATION ZONE
+        // ==========================================
+        const TEACHER_CONFIG = {
+            // How many hearts the student starts with
+            STARTING_LIVES: 5,
+            
+            // How many points needed to unlock a badge
+            POINTS_PER_BADGE: 500,
+            
+            // Points awarded for a correct answer
+            POINTS_CORRECT: 50,
+            
+            // Points deducted for a wrong answer
+            POINTS_WRONG: 10,
+            
+            // Maximum denominator to show (e.g., 12 means fractions up to /12)
+            MAX_DENOMINATOR: 12,
+            
+            // Number of cards to display on the board
+            GRID_SIZE: 6, // Should be an even number preferably
+
+            // Debug mode (shows answers in console)
+            DEBUG: false
+        };
+
+        // ==========================================
+        // ICONS (Defined internally to prevent loading errors)
+        // ==========================================
+        const Icons = {
+            Star: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+            ),
+            Heart: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+            ),
+            RefreshCw: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                    <path d="M21 3v5h-5" />
+                    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                    <path d="M3 21v-5h5" />
+                </svg>
+            ),
+            Trophy: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                    <path d="M4 22h16" />
+                    <path d="M12 15a7 7 0 0 0 7-7c0-2 0-3 0-3V5H5v2c0 .16 0 .32.02.48a7 7 0 0 0 6.98 7.52Z" />
+                    <path d="M12 15v7" />
+                </svg>
+            ),
+            ArrowRight: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                </svg>
+            ),
+            BookOpen: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+            ),
+            AlertCircle: (props) => (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" x2="12" y1="8" y2="12" />
+                    <line x1="12" x2="12.01" y1="16" y2="16" />
+                </svg>
+            )
+        };
+
+        // ==========================================
+        // GAME LOGIC & UTILITIES
+        // ==========================================
+
+        const { useState, useEffect, useMemo } = React;
+        const { Star, Heart, RefreshCw, Trophy, ArrowRight, BookOpen, AlertCircle } = Icons;
+
+        // Simple unique ID generator
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+
+        // Greatest Common Divisor
+        const gcd = (a, b) => (!b ? a : gcd(b, a % b));
+
+        // Generate a random fraction
+        const getRandomFraction = (maxDenom = 12) => {
+            const denominator = Math.floor(Math.random() * (maxDenom - 1)) + 2; // 2 to max
+            const numerator = Math.floor(Math.random() * denominator) + 1; // 1 to denom (improper fractions avoided for simplicity)
+            return { n: numerator, d: denominator, val: numerator / denominator };
+        };
+
+        // Format fraction object
+        const formatFraction = (f) => `${f.n}/${f.d}`;
+
+        // ==========================================
+        // COMPONENTS
+        // ==========================================
+
+        // 1. Visual Representation Component (Pie or Bar)
+        const FractionVisual = ({ n, d, type = 'pie', color = 'text-reggio-leaf', size = 80 }) => {
+            const radius = 40;
+            const center = 50;
+            
+            if (type === 'pie') {
+                // SVG Pie Chart Logic
+                // We create a path for each segment. 
+                // However, for visual simplicity in comparing, we will draw the filled "slice" 
+                // and the outlines for all pieces.
+                
+                const degreesPerSlice = 360 / d;
+                const filledDegrees = degreesPerSlice * n;
+                
+                // SVG Path for a pie slice (if n < d and n > 0)
+                const getPiePath = (percentage) => {
+                    const x = Math.cos(2 * Math.PI * percentage) * radius + center;
+                    const y = Math.sin(2 * Math.PI * percentage) * radius + center;
+                    return { x, y };
+                }
+
+                // If full circle
+                if (n === d) {
+                     return (
+                        <svg width={size} height={size} viewBox="0 0 100 100" className={color}>
+                            <circle cx="50" cy="50" r={radius} fill="currentColor" opacity="0.8" />
+                            <circle cx="50" cy="50" r={radius} fill="none" stroke="currentColor" strokeWidth="2" />
+                            {/* Division lines */}
+                            {[...Array(d)].map((_, i) => {
+                                const angle = (i * 360) / d;
+                                return (
+                                    <line 
+                                        key={i}
+                                        x1="50" y1="50"
+                                        x2={50 + 40 * Math.cos(angle * Math.PI / 180)}
+                                        y2={50 + 40 * Math.sin(angle * Math.PI / 180)}
+                                        stroke="white"
+                                        strokeWidth="1"
+                                    />
+                                );
+                            })}
+                        </svg>
+                    );
+                }
+
+                // If 0 (shouldn't happen but safeguard)
+                if (n === 0) return null;
+
+                // Complex path for slices
+                const largeArcFlag = filledDegrees > 180 ? 1 : 0;
+                const endX = 50 + 40 * Math.cos(filledDegrees * Math.PI / 180);
+                const endY = 50 + 40 * Math.sin(filledDegrees * Math.PI / 180);
+
+                return (
+                    <svg width={size} height={size} viewBox="0 0 100 100" className={color}>
+                        {/* Background Circle Outline */}
+                        <circle cx="50" cy="50" r={radius} fill="none" stroke="#D6D2C4" strokeWidth="2" />
+                        
+                        {/* Filled Slice */}
+                        <path d={`M50,50 L90,50 A40,40 0 ${largeArcFlag},1 ${endX},${endY} Z`} fill="currentColor" opacity="0.8" />
+                        
+                        {/* Division Lines for the whole shape to show denominator */}
+                        {[...Array(d)].map((_, i) => {
+                            const angle = (i * 360) / d;
+                            return (
+                                <line 
+                                    key={i}
+                                    x1="50" y1="50"
+                                    x2={50 + 40 * Math.cos(angle * Math.PI / 180)}
+                                    y2={50 + 40 * Math.sin(angle * Math.PI / 180)}
+                                    stroke="#D6D2C4"
+                                    strokeWidth="1"
+                                />
+                            );
+                        })}
+                    </svg>
+                );
+            } else {
+                // Bar Logic
+                return (
+                    <div style={{ width: size, height: size / 2 }} className="flex border-2 border-reggio-stone rounded-md overflow-hidden bg-white">
+                        {[...Array(d)].map((_, i) => (
+                            <div 
+                                key={i} 
+                                className={`flex-1 border-r border-reggio-stone last:border-r-0 ${i < n ? color.replace('text-', 'bg-') : 'bg-transparent'}`}
+                                style={{ opacity: i < n ? 0.8 : 1 }}
+                            ></div>
+                        ))}
+                    </div>
+                );
+            }
+        };
+
+        // 2. Main Game Application
+        const App = () => {
+            // -- State --
+            const [gameState, setGameState] = useState({
+                score: 0,
+                lives: TEACHER_CONFIG.STARTING_LIVES,
+                level: 1,
+                badges: [],
+                gameMode: 'EQUIVALENT', // EQUIVALENT, GREATER, LESS
+            });
+            
+            const [currentRound, setCurrentRound] = useState(null);
+            const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: '' }
+            const [selectedCardIds, setSelectedCardIds] = useState([]);
+            const [showIntro, setShowIntro] = useState(true);
+
+            // -- Initialization & Local Storage --
+            useEffect(() => {
+                const saved = localStorage.getItem('visualFractionsSave');
+                if (saved) {
+                    try {
+                        const parsed = JSON.parse(saved);
+                        setGameState(parsed);
+                        setShowIntro(false);
+                    } catch (e) {
+                        console.error("Save file corrupted", e);
+                    }
+                }
+                startRound();
+            }, []);
+
+            useEffect(() => {
+                if (!showIntro) {
+                    localStorage.setItem('visualFractionsSave', JSON.stringify(gameState));
+                }
+            }, [gameState, showIntro]);
+
+            // -- Game Logic --
+
+            const generateRound = () => {
+                // 1. Pick a target fraction
+                // Simplified: Denominators 2,3,4,6,8,10,12 are good for visuals
+                const validDenoms = [2, 3, 4, 5, 6, 8, 10, 12].filter(d => d <= TEACHER_CONFIG.MAX_DENOMINATOR);
+                const denom = validDenoms[Math.floor(Math.random() * validDenoms.length)];
+                const num = Math.floor(Math.random() * (denom - 1)) + 1;
+                const target = { n: num, d: denom, val: num / denom };
+
+                // PRE-CALCULATION FOR EQUIVALENTS
+                // We want to ensure we can find unlike equivalents (e.g. 1/2 for 2/4, or 6/12 for 1/2)
+                const targetGCD = gcd(target.n, target.d);
+                const baseN = target.n / targetGCD;
+                const baseD = target.d / targetGCD;
+                const allEquivalents = [];
+                // Allow slightly higher denominator for equivalents to ensure variety (up to 20)
+                // e.g. if Target is 3/4, we want 6/8, 9/12, 12/16
+                for (let m = 1; baseD * m <= 20; m++) {
+                    allEquivalents.push({ n: baseN * m, d: baseD * m, val: target.val });
+                }
+                // Filter out the exact target representation to find "unlike" ones
+                const unlikeEquivalents = allEquivalents.filter(e => e.n !== target.n || e.d !== target.d);
+
+                // 2. Decide Mode (progression based)
+                let mode = 'EQUIVALENT';
+                if (gameState.level > 3) mode = Math.random() > 0.5 ? 'GREATER' : 'LESS';
+                if (gameState.level > 6) {
+                    const r = Math.random();
+                    if (r < 0.33) mode = 'EQUIVALENT';
+                    else if (r < 0.66) mode = 'GREATER';
+                    else mode = 'LESS';
+                }
+
+                // 3. Generate Cards
+                const cards = [];
+                const numCorrectNeeded = Math.floor(Math.random() * 2) + 2; // Always ensure 2 or 3 correct answers exist
+                
+                // Add Correct Cards
+                for (let i = 0; i < numCorrectNeeded; i++) {
+                    let cardFrac;
+                    if (mode === 'EQUIVALENT') {
+                        // PRIORITY: Ensure at least one card is an "unlike" equivalent if possible
+                        // If it's the first card we are generating, and we have unlike options, use one.
+                        if (i === 0 && unlikeEquivalents.length > 0) {
+                             const idx = Math.floor(Math.random() * unlikeEquivalents.length);
+                             cardFrac = unlikeEquivalents[idx];
+                        } else {
+                            // Otherwise, pick any equivalent (including the target itself is fine for subsequent matches)
+                            const idx = Math.floor(Math.random() * allEquivalents.length);
+                            cardFrac = allEquivalents[idx];
+                        }
+                    } else if (mode === 'GREATER') {
+                        // Generate a fraction definitely larger
+                        let attempts = 0;
+                        do {
+                            cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                            attempts++;
+                        } while (cardFrac.val <= target.val && attempts < 20);
+                        if (attempts >= 20) cardFrac = { n: target.d-1, d: target.d, val: (target.d-1)/target.d }; // Fallback
+                    } else { // LESS
+                         let attempts = 0;
+                        do {
+                            cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                            attempts++;
+                        } while (cardFrac.val >= target.val && attempts < 20);
+                        if (attempts >= 20) cardFrac = { n: 1, d: target.d*2, val: 1/(target.d*2) }; // Fallback
+                    }
+                    
+                    cards.push({
+                        id: generateId(),
+                        ...cardFrac,
+                        isVisual: Math.random() > 0.4, // Mix of visual and text
+                        isCorrect: true,
+                        shape: Math.random() > 0.5 ? 'pie' : 'rect'
+                    });
+                }
+
+                // Add Distractor Cards
+                const remainingSlots = TEACHER_CONFIG.GRID_SIZE - numCorrectNeeded;
+                for (let i = 0; i < remainingSlots; i++) {
+                     let cardFrac;
+                     let isValidDistractor = false;
+                     let attempts = 0;
+                     
+                     while (!isValidDistractor && attempts < 50) {
+                         cardFrac = getRandomFraction(TEACHER_CONFIG.MAX_DENOMINATOR);
+                         const isEq = Math.abs(cardFrac.val - target.val) < 0.001;
+                         const isGt = cardFrac.val > target.val;
+                         const isLt = cardFrac.val < target.val;
+                         
+                         if (mode === 'EQUIVALENT' && !isEq) isValidDistractor = true;
+                         else if (mode === 'GREATER' && !isGt) isValidDistractor = true;
+                         else if (mode === 'LESS' && !isLt) isValidDistractor = true;
+                         
+                         attempts++;
+                     }
+                     // Fallback if loop fails
+                     if (!isValidDistractor) cardFrac = { n: 1, d: 20, val: 0.05 }; 
+
+                     cards.push({
+                        id: generateId(),
+                        ...cardFrac,
+                        isVisual: Math.random() > 0.5,
+                        isCorrect: false,
+                        shape: Math.random() > 0.5 ? 'pie' : 'rect'
+                    });
+                }
+
+                // Shuffle cards
+                for (let i = cards.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [cards[i], cards[j]] = [cards[j], cards[i]];
+                }
+
+                return {
+                    target,
+                    mode,
+                    cards
+                };
+            };
+
+            const startRound = () => {
+                setFeedback(null);
+                setSelectedCardIds([]);
+                setCurrentRound(generateRound());
+            };
+
+            const handleCardClick = (cardId) => {
+                if (feedback) return; // Wait for feedback to clear
+                
+                // Toggle selection
+                if (selectedCardIds.includes(cardId)) {
+                    setSelectedCardIds(prev => prev.filter(id => id !== cardId));
+                } else {
+                    setSelectedCardIds(prev => [...prev, cardId]);
+                }
+            };
+
+            const checkAnswers = () => {
+                if (!currentRound) return;
+
+                const selectedCards = currentRound.cards.filter(c => selectedCardIds.includes(c.id));
+                const correctCards = currentRound.cards.filter(c => c.isCorrect);
+                
+                // Logic: Must select at least one correct card, and NO wrong cards.
+                // Ideally, they should find ALL correct cards for max points, but let's be lenient for 4th grade first.
+                // Let's go with: Every correct card selected adds points. Every wrong card subtracts (or life lost).
+                
+                const selectedWrong = selectedCards.filter(c => !c.isCorrect);
+                const selectedCorrect = selectedCards.filter(c => c.isCorrect);
+                const missedCorrect = correctCards.filter(c => !selectedCardIds.includes(c.id));
+
+                if (selectedWrong.length > 0) {
+                    // Mistake made
+                    const newLives = gameState.lives - 1;
+                    setGameState(prev => ({ ...prev, lives: newLives }));
+                    setFeedback({ type: 'error', message: 'Oops! One of those doesn\'t fit the rule.' });
+                    
+                    if (newLives <= 0) {
+                        setFeedback({ type: 'gameover', message: 'Out of lives! Starting over.' });
+                    }
+                } else if (selectedCorrect.length === 0) {
+                     setFeedback({ type: 'info', message: 'Please select at least one matching card.' });
+                } else {
+                    // All selected were correct
+                    let points = selectedCorrect.length * TEACHER_CONFIG.POINTS_CORRECT;
+                    
+                    // Bonus for getting ALL of them
+                    if (missedCorrect.length === 0) {
+                        points += 50; 
+                        setFeedback({ type: 'success', message: 'Perfect! You found all of them!' });
+                    } else {
+                        setFeedback({ type: 'success', message: 'Good job! Next round.' });
+                    }
+
+                    // Badge Logic
+                    const newScore = gameState.score + points;
+                    let newBadges = [...gameState.badges];
+                    
+                    // Simple badge progression
+                    const badgeLevels = [
+                        { score: 500, name: "Fraction Rookie", icon: "🌱" },
+                        { score: 1500, name: "Visual Master", icon: "👁️" },
+                        { score: 3000, name: "Reggio Star", icon: "⭐" },
+                        { score: 5000, name: "Math Wizard", icon: "🧙" }
+                    ];
+
+                    const earnedBadge = badgeLevels.find(b => gameState.score < b.score && newScore >= b.score);
+
+                    setGameState(prev => ({ 
+                        ...prev, 
+                        score: newScore,
+                        level: prev.level + 1,
+                        badges: earnedBadge ? [...prev.badges, earnedBadge] : prev.badges
+                    }));
+
+                    if (earnedBadge) {
+                        setFeedback({ type: 'success', message: `Badge Unlocked: ${earnedBadge.name}!` });
+                    }
+                }
+            };
+
+            const handleNext = () => {
+                if (gameState.lives <= 0) {
+                    // Reset game
+                    resetGame();
+                } else {
+                    startRound();
+                }
+            };
+
+            const resetGame = () => {
+                localStorage.removeItem('visualFractionsSave');
+                setGameState({
+                    score: 0,
+                    lives: TEACHER_CONFIG.STARTING_LIVES,
+                    level: 1,
+                    badges: [],
+                    gameMode: 'EQUIVALENT'
+                });
+                startRound();
+            };
+
+            // -- Renders --
+
+            if (!currentRound) return <div className="min-h-screen bg-reggio-cream flex items-center justify-center">Loading...</div>;
+
+            const ModeInstruction = () => {
+                if (currentRound.mode === 'EQUIVALENT') return <span>Find cards <strong>EQUAL</strong> to:</span>;
+                if (currentRound.mode === 'GREATER') return <span>Find cards <strong>GREATER</strong> than:</span>;
+                if (currentRound.mode === 'LESS') return <span>Find cards <strong>LESS</strong> than:</span>;
+            };
+
+            // Main Game UI
+            return (
+                <div className="min-h-screen font-sans bg-reggio-cream text-reggio-charcoal pb-12">
+                    
+                    {/* Header */}
+                    <header className="bg-white border-b-4 border-reggio-sage p-4 sticky top-0 z-10 shadow-sm">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <h1 className="text-2xl font-bold text-reggio-leaf flex items-center gap-2">
+                                <BookOpen className="w-6 h-6" /> Visual Fractions
+                            </h1>
+                            <div className="flex items-center gap-6 font-bold">
+                                <div className="flex items-center gap-2 text-reggio-clay" title="Score">
+                                    <Star className="w-5 h-5 fill-current" /> {gameState.score}
+                                </div>
+                                <div className="flex items-center gap-1 text-red-400" title="Lives">
+                                    {[...Array(TEACHER_CONFIG.STARTING_LIVES)].map((_, i) => (
+                                        <Heart 
+                                            key={i} 
+                                            className={`w-5 h-5 ${i < gameState.lives ? 'fill-current' : 'text-gray-200'}`} 
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-4xl mx-auto p-4 md:p-8">
+                        
+                        {/* Target Area */}
+                        <div className="bg-white organic-border p-8 mb-8 text-center shadow-sm border-2 border-reggio-sage/20 relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-2 bg-reggio-sage/20"></div>
+                            
+                            <h2 className="text-xl text-reggio-charcoal mb-6 flex items-center justify-center gap-2">
+                                <ModeInstruction />
+                            </h2>
+
+                            <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
+                                <div className="bg-reggio-cream p-4 rounded-full shadow-inner">
+                                    <FractionVisual 
+                                        n={currentRound.target.n} 
+                                        d={currentRound.target.d} 
+                                        color="text-reggio-leaf" 
+                                        size={120} 
+                                    />
+                                </div>
+                                
+                                <div className="text-6xl font-bold text-reggio-charcoal flex flex-col items-center leading-none">
+                                    <span>{currentRound.target.n}</span>
+                                    <span className="w-16 h-1 bg-reggio-charcoal my-1 rounded-full"></span>
+                                    <span>{currentRound.target.d}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Badges Display (Mini) */}
+                        {gameState.badges.length > 0 && (
+                            <div className="flex gap-2 mb-6 overflow-x-auto pb-2 justify-center">
+                                {gameState.badges.map((b, i) => (
+                                    <span key={i} className="px-3 py-1 bg-white border border-reggio-stone rounded-full text-sm font-bold shadow-sm" title={b.name}>
+                                        {b.icon} {b.name}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Card Grid */}
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+                            {currentRound.cards.map(card => {
+                                const isSelected = selectedCardIds.includes(card.id);
+                                const isLocked = feedback !== null;
+                                
+                                // visual states for post-submit feedback
+                                let feedbackClass = "";
+                                if (feedback && feedback.type !== 'info') {
+                                    if (isSelected && card.isCorrect) feedbackClass = "ring-4 ring-green-400 bg-green-50";
+                                    else if (isSelected && !card.isCorrect) feedbackClass = "ring-4 ring-red-400 bg-red-50";
+                                    else if (!isSelected && card.isCorrect) feedbackClass = "ring-4 ring-yellow-200 opacity-70"; // Missed opportunity
+                                    else feedbackClass = "opacity-40 grayscale"; // Distractor
+                                } else if (isSelected) {
+                                    feedbackClass = "ring-4 ring-reggio-clay bg-orange-50 transform -translate-y-1";
+                                }
+
+                                return (
+                                    <button
+                                        key={card.id}
+                                        onClick={() => !isLocked && handleCardClick(card.id)}
+                                        disabled={isLocked}
+                                        className={`organic-card bg-white p-6 flex flex-col items-center justify-center min-h-[160px] cursor-pointer relative border border-transparent hover:border-reggio-sage/30 ${feedbackClass}`}
+                                    >
+                                        {card.isVisual ? (
+                                            <FractionVisual 
+                                                n={card.n} 
+                                                d={card.d} 
+                                                type={card.shape} 
+                                                color={isSelected ? 'text-reggio-clay' : 'text-reggio-softblue'} 
+                                            />
+                                        ) : (
+                                            <div className="text-4xl font-bold text-reggio-charcoal flex flex-col items-center leading-none">
+                                                <span>{card.n}</span>
+                                                <span className="w-12 h-1 bg-reggio-charcoal my-1 rounded-full"></span>
+                                                <span>{card.d}</span>
+                                            </div>
+                                        )}
+                                        
+                                        {/* Helper label for debugging or accessibility */}
+                                        {TEACHER_CONFIG.DEBUG && (
+                                            <span className="absolute bottom-1 right-1 text-xs text-gray-300">
+                                                {card.val.toFixed(2)} {card.isCorrect ? 'T' : 'F'}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {/* Action Area */}
+                        <div className="flex justify-center h-20">
+                            {!feedback ? (
+                                <button 
+                                    onClick={checkAnswers}
+                                    disabled={selectedCardIds.length === 0}
+                                    className={`px-8 py-3 rounded-full text-lg font-bold transition-all shadow-md flex items-center gap-2 ${
+                                        selectedCardIds.length > 0 
+                                        ? 'bg-reggio-leaf text-white hover:bg-green-700 hover:shadow-lg transform hover:-translate-y-1' 
+                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                    }`}
+                                >
+                                    Check Matches
+                                </button>
+                            ) : (
+                                <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                    <div className={`p-4 rounded-xl flex items-center justify-between shadow-md border-l-8 ${
+                                        feedback.type === 'success' ? 'bg-green-100 border-green-500 text-green-800' :
+                                        feedback.type === 'error' ? 'bg-red-100 border-red-500 text-red-800' :
+                                        feedback.type === 'gameover' ? 'bg-gray-800 border-black text-white' :
+                                        'bg-blue-100 border-blue-500 text-blue-800'
+                                    }`}>
+                                        <div className="flex items-center gap-3">
+                                            {feedback.type === 'error' && <AlertCircle />}
+                                            {feedback.type === 'success' && <Trophy className="text-yellow-600" />}
+                                            <span className="font-bold text-lg">{feedback.message}</span>
+                                        </div>
+                                        <button 
+                                            onClick={handleNext}
+                                            className="bg-white/80 hover:bg-white text-gray-800 px-6 py-2 rounded-lg font-bold shadow-sm flex items-center gap-2 transition-all"
+                                        >
+                                            {feedback.type === 'gameover' ? 'Try Again' : 'Next'} <ArrowRight size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer / Reset */}
+                        <div className="mt-12 pt-8 border-t border-gray-200 flex justify-center">
+                            <button 
+                                onClick={() => { if(confirm('Are you sure you want to reset all progress?')) resetGame() }}
+                                className="text-sm text-gray-400 hover:text-red-400 flex items-center gap-1 transition-colors"
+                            >
+                                <RefreshCw size={14} /> Reset Progress
+                            </button>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+    </script>
+</body>
+</html>
